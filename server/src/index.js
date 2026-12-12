@@ -33,7 +33,7 @@ try {
   const savedOrders = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
   for (const order of savedOrders) orders.set(order.orderId, order);
 } catch {
-  // The order store is created on first write.
+  // File orders.json dibuat otomatis saat transaksi pertama disimpan.
 }
 
 function persistOrders() {
@@ -169,18 +169,61 @@ app.post('/api/payments/:orderId/cancel', async (req, res) => {
   }
 
   try {
+    // 1. Pastikan transaksi belum terlanjur dibayar di sisi Midtrans
+    const statusRes = await fetch(`${apiBase}/v2/${encodeURIComponent(orderId)}/status`, {
+      headers: { authorization: getAuthHeader(), accept: 'application/json' },
+    });
+    const statusData = await parseJsonSafe(statusRes);
+    const currentTxStatus = statusData.transaction_status;
+
+    if (
+      statusRes.ok &&
+      (currentTxStatus === 'settlement' ||
+        (currentTxStatus === 'capture' && statusData.fraud_status === 'accept'))
+    ) {
+      localOrder.status = 'paid';
+      localOrder.updatedAt = new Date().toISOString();
+      persistOrders();
+      return res.status(409).json({
+        error: 'Transaksi sudah terlanjur dibayar (paid) di Midtrans.',
+        status: 'paid',
+      });
+    }
+
+    if (currentTxStatus === 'cancel' || currentTxStatus === 'expire' || currentTxStatus === 'deny') {
+      localOrder.status = currentTxStatus;
+      localOrder.cancelledAt = new Date().toISOString();
+      localOrder.updatedAt = new Date().toISOString();
+      persistOrders();
+      return res.json({
+        orderId,
+        status: currentTxStatus,
+        message: `Transaksi sudah berstatus ${currentTxStatus}.`,
+      });
+    }
+
+    // 2. Coba kirim permintaan cancel ke Core API Midtrans
     const response = await fetch(`${apiBase}/v2/${encodeURIComponent(orderId)}/cancel`, {
       method: 'POST',
       headers: {
         authorization: getAuthHeader(),
+        'content-type': 'application/json',
         accept: 'application/json',
       },
+      body: JSON.stringify({}),
     });
     const result = await parseJsonSafe(response);
     console.error('Midtrans cancel detail:', response.status, JSON.stringify(result));
 
-    // Metode pembayaran belum dipilih di halaman Snap sehingga belum tercatat di Core API Midtrans
-    if (response.status === 404 || result.status_code === '404') {
+    // 3. Jika Midtrans menolak dengan 403/404/412 (sesi Snap belum masuk Core API atau kanal tidak mendukung cancel),
+    //    batalkan pesanan secara lokal karena statusnya dipastikan belum paid.
+    if (
+      response.status === 403 ||
+      response.status === 404 ||
+      response.status === 412 ||
+      result.status_code === '404' ||
+      result.status_code === '412'
+    ) {
       localOrder.status = 'cancel';
       localOrder.cancelledAt = new Date().toISOString();
       localOrder.updatedAt = new Date().toISOString();
@@ -191,37 +234,6 @@ app.post('/api/payments/:orderId/cancel', async (req, res) => {
         status: 'cancel',
         message: 'Pesanan berhasil dibatalkan.',
       });
-    }
-
-    // Status transaksi di Midtrans sudah berubah (misalnya sudah lunas, expire, atau batal)
-    if (response.status === 412 || result.status_code === '412') {
-      const statusRes = await fetch(`${apiBase}/v2/${encodeURIComponent(orderId)}/status`, {
-        headers: { authorization: getAuthHeader(), accept: 'application/json' },
-      });
-      const statusData = await parseJsonSafe(statusRes);
-      const currentTxStatus = statusData.transaction_status;
-
-      if (currentTxStatus === 'settlement' || (currentTxStatus === 'capture' && statusData.fraud_status === 'accept')) {
-        localOrder.status = 'paid';
-        localOrder.updatedAt = new Date().toISOString();
-        persistOrders();
-        return res.status(409).json({
-          error: 'Transaksi sudah terlanjur dibayar (paid) di Midtrans.',
-          status: 'paid',
-        });
-      }
-
-      if (currentTxStatus === 'cancel' || currentTxStatus === 'expire' || currentTxStatus === 'deny') {
-        localOrder.status = currentTxStatus;
-        localOrder.cancelledAt = new Date().toISOString();
-        localOrder.updatedAt = new Date().toISOString();
-        persistOrders();
-        return res.json({
-          orderId,
-          status: currentTxStatus,
-          message: `Transaksi sudah berstatus ${currentTxStatus}.`,
-        });
-      }
     }
 
     if (!response.ok) {
