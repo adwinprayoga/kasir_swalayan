@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/transaction_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../services/receipt_service.dart';
 
 class DetailPage extends StatelessWidget {
   const DetailPage({super.key, required this.transaction});
@@ -31,6 +32,14 @@ class DetailPage extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: const Color(0xFFF4F7F5),
         title: const Text('Detail transaksi'),
+        actions: [
+          IconButton(
+            tooltip: 'Cetak struk',
+            icon: const Icon(Icons.print_rounded, color: Color(0xFF08745F)),
+            onPressed: () => ReceiptService.openPreview(context, transaction),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -183,8 +192,22 @@ class DetailPage extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () => ReceiptService.openPreview(context, transaction),
+            icon: const Icon(Icons.print_rounded),
+            label: const Text('Cetak Struk'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF08745F),
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
+            ),
+          ),
           if (isPemilik) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () async {
                 final confirmed = await showDialog<bool>(

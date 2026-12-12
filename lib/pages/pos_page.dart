@@ -7,6 +7,7 @@ import '../models/transaction_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../services/payment_gateway_service.dart';
+import '../services/receipt_service.dart';
 import 'main_page.dart';
 
 class PosPage extends StatefulWidget {
@@ -45,6 +46,128 @@ class _PosPageState extends State<PosPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _showTransactionSuccessDialog(
+    StoreTransaction tx, {
+    int? cashReceived,
+    int? change,
+  }) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle_rounded, color: Color(0xFF08745F), size: 28),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Transaksi berhasil',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'No. Struk: ${tx.receiptNumber}',
+              style: const TextStyle(color: Color(0xFF62756B), fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF4EF),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Total belanja',
+                        style: TextStyle(color: Color(0xFF62756B), fontSize: 12),
+                      ),
+                      Text(
+                        _rupiah(tx.totalAmount),
+                        style: const TextStyle(
+                          color: Color(0xFF19342C),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (cashReceived != null && change != null) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Tunai diterima',
+                          style: TextStyle(color: Color(0xFF62756B), fontSize: 12),
+                        ),
+                        Text(
+                          _rupiah(cashReceived),
+                          style: const TextStyle(
+                            color: Color(0xFF19342C),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Kembalian',
+                          style: TextStyle(color: Color(0xFF62756B), fontSize: 12),
+                        ),
+                        Text(
+                          _rupiah(change),
+                          style: const TextStyle(
+                            color: Color(0xFF08745F),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Selesai'),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              ReceiptService.openPreview(context, tx);
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF08745F),
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.print_rounded, size: 18),
+            label: const Text('Cetak Struk'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -407,7 +530,7 @@ class _PosPageState extends State<PosPage> {
           _cart.clear();
           _pendingOrderId = null;
         });
-        _showMessage('Pembayaran terverifikasi. Transaksi tersimpan.');
+        await _showTransactionSuccessDialog(tx);
       } else if (status == 'cancel' || status == 'expire' || status == 'deny') {
         if (!mounted) return;
         setState(() => _pendingOrderId = null);
@@ -556,8 +679,10 @@ class _PosPageState extends State<PosPage> {
         await txProvider.addTransaction(tx);
         if (!mounted) return;
         setState(_cart.clear);
-        _showMessage(
-          'Transaksi selesai. Kembalian ${_rupiah(change)}',
+        await _showTransactionSuccessDialog(
+          tx,
+          cashReceived: cash,
+          change: change,
         );
       } else {
         final redirect = await PaymentGatewayService.createSnapPayment(
