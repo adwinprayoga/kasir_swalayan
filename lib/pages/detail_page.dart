@@ -20,6 +20,9 @@ class DetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCash = transaction.getPaymentMethod() == 'Tunai';
+    final cashTx = transaction is CashTransaction
+        ? transaction as CashTransaction
+        : null;
     final isPemilik =
         context.watch<AuthProvider>().currentEmployee?.isPemilik ?? false;
 
@@ -108,7 +111,6 @@ class DetailPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                // Rincian terstruktur per item tanpa koma
                 ...transaction.items.map(
                   (item) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -154,6 +156,18 @@ class DetailPage extends StatelessWidget {
                 _detailRow('Tanggal', _date(transaction.date)),
                 const Divider(height: 22),
                 _detailRow('Kasir', transaction.employeeName),
+                if (cashTx != null && cashTx.cashReceived != null) ...[
+                  const Divider(height: 22),
+                  _detailRow(
+                    'Uang tunai diterima',
+                    _rupiah(cashTx.cashReceived!),
+                  ),
+                  const Divider(height: 22),
+                  _detailRow(
+                    'Kembalian',
+                    _rupiah(cashTx.effectiveChange ?? 0),
+                  ),
+                ],
                 if (isPemilik && transaction.costAmount != null) ...[
                   const Divider(height: 22),
                   _detailRow(

@@ -305,6 +305,8 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Widget _transactionCard(BuildContext context, StoreTransaction tx) {
     final isCash = tx.getPaymentMethod() == 'Tunai';
+    final cashTx = tx is CashTransaction ? tx : null;
+
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(19),
@@ -382,7 +384,6 @@ class _HistoryPageState extends State<HistoryPage> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    // Menampilkan daftar barang per baris tanpa koma
                     ...tx.items.map(
                       (item) => Padding(
                         padding: const EdgeInsets.only(bottom: 2),
@@ -420,7 +421,29 @@ class _HistoryPageState extends State<HistoryPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    if (cashTx != null && cashTx.cashReceived != null) ...[
+                      const SizedBox(height: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F8F5),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFDCEBE3)),
+                        ),
+                        child: Text(
+                          'Tunai: ${_rupiah(cashTx.cashReceived!)} · Kembali: ${_rupiah(cashTx.effectiveChange ?? 0)}',
+                          style: const TextStyle(
+                            color: Color(0xFF285949),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 5),
                     Text(
                       '${_timestamp(tx.date)} · ${tx.employeeName}',
                       style: const TextStyle(color: _historyMuted, fontSize: 9),

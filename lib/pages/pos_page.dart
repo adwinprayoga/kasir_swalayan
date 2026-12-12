@@ -531,6 +531,7 @@ class _PosPageState extends State<PosPage> {
         if (cash < total) {
           throw Exception('Uang diterima kurang dari total belanja.');
         }
+        final change = cash - total;
         final tx = CashTransaction(
           receiptNumber: initialOrderId,
           items: lines
@@ -549,12 +550,14 @@ class _PosPageState extends State<PosPage> {
           date: DateTime.now(),
           employeeId: auth.uid,
           employeeName: auth.name,
+          cashReceived: cash.toDouble(),
+          changeAmount: change.toDouble(),
         );
         await txProvider.addTransaction(tx);
         if (!mounted) return;
         setState(_cart.clear);
         _showMessage(
-          'Transaksi selesai. Kembalian ${_rupiah(cash - total)}',
+          'Transaksi selesai. Kembalian ${_rupiah(change)}',
         );
       } else {
         final redirect = await PaymentGatewayService.createSnapPayment(

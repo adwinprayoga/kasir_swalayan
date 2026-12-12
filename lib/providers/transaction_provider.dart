@@ -51,7 +51,7 @@ class StoreProduct {
     }
     return Icons.inventory_2_outlined;
   }
-  
+
   Map<String, dynamic> toMap() => {
         'id': id,
         'name': name,
@@ -248,6 +248,8 @@ class TransactionProvider extends ChangeNotifier {
               date: parsedDate,
               employeeId: data['employee_id'] ?? '',
               employeeName: data['employee_name'] ?? 'Kasir',
+              cashReceived: (data['cash_received'] as num?)?.toDouble(),
+              changeAmount: (data['change_amount'] as num?)?.toDouble(),
             );
           } else {
             return QrisTransaction(

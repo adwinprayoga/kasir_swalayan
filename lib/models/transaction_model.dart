@@ -92,13 +92,28 @@ class CashTransaction extends StoreTransaction {
     required super.employeeId,
     required super.employeeName,
     super.costAmount,
+    this.cashReceived,
+    this.changeAmount,
   });
+
+  final double? cashReceived;
+  final double? changeAmount;
+
+  double? get effectiveChange =>
+      changeAmount ?? (cashReceived != null ? cashReceived! - totalAmount : null);
 
   @override
   String getPaymentMethod() => 'Tunai';
 
   @override
   String getReceiptHeader() => 'Tunai: $receiptNumber';
+
+  @override
+  Map<String, dynamic> toMap() => {
+        ...super.toMap(),
+        if (cashReceived != null) 'cash_received': cashReceived,
+        if (changeAmount != null) 'change_amount': changeAmount,
+      };
 }
 
 class QrisTransaction extends StoreTransaction {
